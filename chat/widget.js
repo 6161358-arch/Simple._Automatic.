@@ -53,7 +53,16 @@
     box-shadow: 0 14px 34px -10px #0f2b46aa, 0 0 0 0 #1cc7b266; transition: transform .35s cubic-bezier(.2,1.4,.4,1), box-shadow .3s; animation: sac-breathe 3.2s ease-in-out infinite; }
   .sac-launch:hover { transform: scale(1.07) rotate(-4deg); }
   .sac-launch:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
-  @keyframes sac-breathe { 50% { box-shadow: 0 14px 34px -10px #0f2b46aa, 0 0 0 10px #1cc7b200; } 0%,100% { box-shadow: 0 14px 34px -10px #0f2b46aa, 0 0 0 0 #1cc7b255; } }
+  @keyframes sac-breathe { 60% { box-shadow: 0 14px 34px -10px #0f2b46aa, 0 0 0 14px #1cc7b200; } 0%,100% { box-shadow: 0 14px 34px -10px #0f2b46aa, 0 0 0 0 #1cc7b288; } }
+  .sac-launch .sac-bubble-ic path { fill: #fff; transition: fill .3s; }
+  .sac-launch .sac-x { stroke: #fff; }
+  /* על רקע כהה: הכפתור מתהפך לבהיר עם טבעת טורקיז, כדי שלא ייבלע ברקע הכחול של האתר */
+  .sac-launch.on-dark { background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, #dff7f3 70%); box-shadow: 0 14px 34px -10px #000a, 0 0 0 3px #1cc7b2;
+    animation-name: sac-breathe-dark; transition: transform .35s cubic-bezier(.2,1.4,.4,1), box-shadow .3s, background .3s; }
+  .sac-launch.on-dark .sac-bubble-ic path { fill: var(--navy); }
+  .sac-launch.on-dark .sac-x { stroke: var(--navy); }
+  .sac-launch.on-dark .sac-unread { box-shadow: 0 0 0 3px var(--navy); }
+  @keyframes sac-breathe-dark { 0%,100% { box-shadow: 0 14px 34px -10px #000a, 0 0 0 3px #1cc7b2, 0 0 0 3px #1cc7b2aa; } 60% { box-shadow: 0 14px 34px -10px #000a, 0 0 0 3px #1cc7b2, 0 0 0 16px #1cc7b200; } }
   .sac-launch svg { width: 30px; height: 30px; transition: transform .35s, opacity .25s; }
   .sac-launch .sac-x { position: absolute; opacity: 0; transform: rotate(-90deg) scale(.6); }
   .sac.open .sac-launch { animation: none; }
@@ -454,6 +463,37 @@
   refreshNew();
 
   launch.addEventListener('click', () => (isOpen ? close() : open()));
+
+  // ---------- צבע הכפתור לפי הרקע שמאחוריו ----------
+  // באתר יש חלקים כהים (data-tone="dark"); בלי סימון כזה - בודקים את בהירות צבע הרקע
+  const isDarkColor = (c) => {
+    const m = String(c).match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/);
+    if (!m || (m[4] !== undefined && +m[4] < 0.5)) return null;
+    return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 < 0.45;
+  };
+  const toneBehind = () => {
+    const r = launch.getBoundingClientRect();
+    if (!r.width) return null;
+    const els = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    for (const el of els) {
+      if (root.contains(el)) continue;
+      const t = el.closest('[data-tone]');
+      if (t) return t.getAttribute('data-tone') === 'dark';
+      const d = isDarkColor(getComputedStyle(el).backgroundColor);
+      if (d !== null) return d;
+    }
+    return isDarkColor(getComputedStyle(document.body).backgroundColor) || false;
+  };
+  let toneRaf = 0;
+  const updateTone = () => {
+    if (toneRaf) return;
+    toneRaf = requestAnimationFrame(() => { toneRaf = 0; try { launch.classList.toggle('on-dark', !!toneBehind()); } catch (e) {} });
+  };
+  addEventListener('scroll', updateTone, { passive: true });
+  addEventListener('resize', updateTone);
+  addEventListener('load', updateTone);
+  setInterval(updateTone, 1500); // גיבוי: חלקים שמשנים גובה או אנימציה בלי גלילה
+  updateTone();
   q('.sac-close').addEventListener('click', close);
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen) close(); });
   teaser.addEventListener('click', (e) => { if (e.target.closest('button')) { teaser.hidden = true; store.sset('sa_chat_teased', '1'); return; } open(); });
