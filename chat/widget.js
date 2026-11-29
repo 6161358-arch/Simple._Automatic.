@@ -9,6 +9,7 @@
   // ✏️ הגדרות
   const API = 'https://n8n.srv1256019.hstgr.cloud/webhook/site-chat-7c2e'; // השער ב-n8n
   const TEASER_AFTER_MS = 9000;   // אחרי כמה זמן מופיעה הבועה "יש לכם שאלה?"
+  const IDLE_DAYS = 30;           // אחרי כמה ימים בלי פעילות החלון מתחיל שיחה חדשה (השיחה הישנה נשארת במרכז)
   const QUICK = ['מה זה בעצם אוטומציה?', 'רעיון לאוטומציה לעסק שלי', 'מה זה מייל פון?', 'אפשר לדבר עם יוסי?'];
   const WELCOME = 'שלום! 👋\nאני העוזר הדיגיטלי של **פשוט. אוטומט.**\nאפשר לשאול אותי כל דבר על אוטומציה לעסק, ואם צריך - אעביר אתכם ליוסי.';
 
@@ -18,12 +19,21 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
     sget(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
     sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
   };
   const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
   let convId = store.get('sa_chat_conv'), token = store.get('sa_chat_token');
+  const touch = () => store.set('sa_chat_last', String(Date.now())); // זמן הפעילות האחרונה
+  const forget = () => { ['sa_chat_conv', 'sa_chat_token', 'sa_chat_last'].forEach(store.del); convId = null; token = null; };
   const ensureIds = () => {
-    if (!convId || !token) { convId = rid(); token = rid() + rid().slice(0, 8); store.set('sa_chat_conv', convId); store.set('sa_chat_token', token); }
+    if (!convId || !token) { convId = rid(); token = rid() + rid().slice(0, 8); store.set('sa_chat_conv', convId); store.set('sa_chat_token', token); touch(); }
   };
+  // איפוס אוטומטי: שיחה שלא הייתה בה פעילות IDLE_DAYS ימים - לא מוצגת יותר בדפדפן הזה
+  if (convId) {
+    const last = Number(store.get('sa_chat_last')) || 0;
+    if (!last) touch(); // שיחה מלפני שהיה איפוס - מתחילים לספור מהיום
+    else if (Date.now() - last > IDLE_DAYS * 864e5) forget();
+  }
 
   // ---------- עיצוב ----------
   const css = `
@@ -84,7 +94,21 @@
   .sac-status { font-size: 13px; opacity: .85; display: flex; align-items: center; gap: 7px; margin-top: 3px; }
   .sac-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px #1cc7b233; }
   .sac-status.human i { background: var(--amber); box-shadow: 0 0 0 3px #ffb00033; }
-  .sac-close { margin-inline-start: auto; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #ffffff14; color: #fff; cursor: pointer; font-size: 18px; display: grid; place-items: center; transition: background .2s; }
+  .sac-head-txt { min-width: 0; }
+  .sac-status { white-space: nowrap; }
+  .sac-acts { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  .sac-new { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #ffffff14; color: #fff; display: grid; place-items: center; transition: background .2s; padding: 0; }
+  .sac-new:hover, .sac-new:focus-visible { background: #ffffff2a; }
+  .sac-new svg { width: 19px; height: 19px; }
+  /* תווית קטנה ליד הכפתור כשמרחפים עליו */
+  .sac-new::after { content: attr(data-tip); position: absolute; top: 50%; left: calc(100% + 8px); transform: translateY(-50%); background: #fff; color: var(--navy); font: 500 12px 'Heebo', Arial, sans-serif; padding: 4px 9px; border-radius: 8px; white-space: nowrap; box-shadow: 0 4px 14px #0f2b4626; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .sac-new:hover::after, .sac-new:focus-visible::after { opacity: 1; }
+  .sac-confirm { align-self: stretch; background: #fff; border: 1.5px solid #008f8033; border-radius: 16px; padding: 14px 16px; text-align: center; font-size: 14px; line-height: 1.55; box-shadow: 0 6px 20px #0f2b4612; animation: sac-rise .3s; }
+  .sac-confirm b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .sac-confirm div { display: flex; gap: 8px; justify-content: center; margin-top: 11px; }
+  .sac-confirm button { border-radius: 999px; padding: 7px 16px; font: 500 14px 'Heebo', Arial, sans-serif; border: 1.5px solid #008f8088; background: #fff; color: var(--teal); }
+  .sac-confirm button.yes { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .sac-close { width: 36px; height: 36px; border-radius: 50%; border: 0; background: #ffffff14; color: #fff; cursor: pointer; font-size: 18px; display: grid; place-items: center; transition: background .2s; }
   .sac-close:hover { background: #ffffff2a; }
 
   .sac-body { overflow-y: auto; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
@@ -167,11 +191,16 @@
       <header class="sac-head">
         <div class="sac-head-row">
           <div class="sac-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div>
+          <div class="sac-head-txt">
             <div class="sac-title">פשוט. אוטומט.</div>
             <div class="sac-status"><i></i><span>עוזר דיגיטלי · עונה מיד</span></div>
           </div>
-          <button class="sac-close" type="button" aria-label="סגירת הצ'אט">✕</button>
+          <div class="sac-acts">
+            <button class="sac-new" type="button" hidden aria-label="שיחה חדשה" data-tip="שיחה חדשה">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5c0 4.1-3.6 7.5-8 7.5-1.2 0-2.3-.2-3.3-.6L4 20.5l1.2-3.8C4.4 15.5 4 14 4 12.5 4 8.4 7.6 5 12 5s8 3.4 8 7.5z"/><path d="M12 9.5v6M9 12.5h6"/></svg>
+            </button>
+            <button class="sac-close" type="button" aria-label="סגירת הצ'אט">✕</button>
+          </div>
         </div>
       </header>
       <div class="sac-body" aria-live="polite"></div>
@@ -196,7 +225,9 @@
   (document.body || document.documentElement).appendChild(root);
   const q = (s) => root.querySelector(s);
   const panel = q('.sac-panel'), body = q('.sac-body'), ta = q('textarea'), sendBtn = q('.sac-send');
-  const launch = q('.sac-launch'), teaser = q('.sac-teaser'), unreadEl = q('.sac-unread'), statusEl = q('.sac-status');
+  const launch = q('.sac-launch'), teaser = q('.sac-teaser'), unreadEl = q('.sac-unread'), statusEl = q('.sac-status'), newBtn = q('.sac-new');
+  // כפתור "שיחה חדשה": רק כשיש שיחה, ולא בשבת או כשהשיחה הסתיימה
+  const refreshNew = () => { newBtn.hidden = !convId || !!locked; };
 
   // ---------- מצב ----------
   let isOpen = false, lastId = 0, mode = 'bot', status = 'new', busy = false, unread = 0, started = false, typingEl = null, humanTypingEl = null;
@@ -287,8 +318,9 @@
   }
   function lock(kind, holiday) {
     if (locked === kind) return;
-    locked = kind;
+    locked = kind; refreshNew();
     q('.sac-chips') && q('.sac-chips').remove();
+    q('.sac-confirm') && q('.sac-confirm').remove();
     ta.disabled = true; sendBtn.disabled = true;
     ta.placeholder = kind === 'shabbat' ? (holiday === 'chag' ? "הצ'אט סגור בחג" : "הצ'אט סגור בשבת") : 'השיחה הסתיימה';
     if (kind === 'shabbat') shabbatScreen(holiday);
@@ -297,7 +329,7 @@
   function unlock() {
     if (!locked) return;
     const wasShabbat = locked === 'shabbat';
-    locked = ''; ta.disabled = false; ta.placeholder = 'כתבו הודעה...'; sendBtn.disabled = !ta.value.trim();
+    locked = ''; refreshNew(); ta.disabled = false; ta.placeholder = 'כתבו הודעה...'; sendBtn.disabled = !ta.value.trim();
     if (wasShabbat) {
       panel.classList.remove('is-shabbat'); statusEl.classList.remove('shabbat');
       statusEl.querySelector('span').textContent = 'עוזר דיגיטלי · עונה מיד';
@@ -332,6 +364,7 @@
     setMode(j.mode, j.status);
     if (j.status === 'blocked') lock('ended'); else if (locked === 'ended') unlock();
     showTyping(!!j.humanTyping && mode === 'human', true);
+    if (gotNew) touch();
     if (gotNew && !isOpen) { unread++; unreadEl.textContent = unread; unreadEl.hidden = false; }
   }
 
@@ -342,8 +375,9 @@
   async function send(text) {
     text = String(text || '').trim();
     if (!text || busy || locked) return;
-    ensureIds();
+    ensureIds(); touch(); refreshNew();
     q('.sac-chips') && q('.sac-chips').remove();
+    q('.sac-confirm') && q('.sac-confirm').remove();
     busy = true; sendBtn.disabled = true;
     const row = addMsg('visitor', text); row.setAttribute('data-pending', '1');
     ta.value = ''; ta.style.height = 'auto';
@@ -364,7 +398,8 @@
   }
   async function poll() {
     if (!convId || !token || busy || DEMO) return;
-    try { handle(await api({ action: 'poll', convId, token, afterId: lastId }), 'poll'); } catch (e) {}
+    const asked = convId;
+    try { const j = await api({ action: 'poll', convId, token, afterId: lastId }); if (asked === convId) handle(j, 'poll'); } catch (e) {}
   }
 
   // ---------- פתיחה וסגירה ----------
@@ -396,6 +431,28 @@
     isOpen = false; root.classList.remove('open'); panel.hidden = true;
     launch.setAttribute('aria-label', "פתיחת צ'אט");
   }
+  // ---------- שיחה חדשה (הגולש מנקה בעצמו; השיחה הישנה נשארת במרכז השיחות) ----------
+  function newConversation() {
+    if (busy || locked) return;
+    forget();
+    body.innerHTML = ''; shown.clear(); lastId = 0; typingEl = null; humanTypingEl = null;
+    mode = 'bot'; status = 'new';
+    statusEl.classList.remove('human'); statusEl.querySelector('span').textContent = 'עוזר דיגיטלי · עונה מיד';
+    unread = 0; unreadEl.hidden = true;
+    refreshNew(); welcome(true);
+    setTimeout(() => ta.focus(), 100);
+  }
+  newBtn.addEventListener('click', () => {
+    if (q('.sac-confirm')) { q('.sac-confirm').scrollIntoView({ block: 'nearest' }); return; }
+    const c = document.createElement('div');
+    c.className = 'sac-confirm';
+    c.innerHTML = '<b>להתחיל שיחה חדשה?</b>השיחה הנוכחית לא תוצג יותר בחלון הזה.<div><button class="yes" type="button">כן, שיחה חדשה</button><button class="no" type="button">ביטול</button></div>';
+    c.querySelector('.yes').addEventListener('click', newConversation);
+    c.querySelector('.no').addEventListener('click', () => c.remove());
+    body.appendChild(c); scrollDown();
+  });
+  refreshNew();
+
   launch.addEventListener('click', () => (isOpen ? close() : open()));
   q('.sac-close').addEventListener('click', close);
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen) close(); });
