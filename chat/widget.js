@@ -126,6 +126,21 @@
   .sac-legal { text-align: center; font-size: 11.5px; color: #8aa0ae; margin-top: 7px; }
   .sac-legal a { color: inherit; }
 
+  /* מסך שבת: שני נרות דולקים */
+  .sac-shabbat { margin: auto 0; padding: 26px 18px 18px; text-align: center; animation: sac-rise .5s ease-out; }
+  .sac-candles { width: 190px; height: 190px; margin: 0 auto 4px; display: block; overflow: visible; }
+  @media (max-width: 520px) { .sac-candles { width: 210px; height: 210px; } .sac-shabbat { margin: 6vh 0 auto; } }
+  .sac-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: sac-flick 1.6s ease-in-out infinite; }
+  .sac-flame.b { animation-duration: 1.9s; animation-delay: .35s; }
+  .sac-glow { animation: sac-glow 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+  @keyframes sac-flick { 0%,100% { transform: scale(1,1) rotate(0); } 25% { transform: scale(.94,1.06) rotate(-2deg); } 50% { transform: scale(1.04,.95) rotate(1.5deg); } 75% { transform: scale(.97,1.03) rotate(-1deg); } }
+  @keyframes sac-glow { 0%,100% { opacity: .55; transform: scale(1); } 50% { opacity: .85; transform: scale(1.08); } }
+  .sac-shabbat h3 { margin: 0; font: 900 30px/1.15 'Heebo', Arial, sans-serif; letter-spacing: -.5px; color: var(--navy); }
+  .sac-shabbat p { margin: 10px auto 0; max-width: 270px; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+  .sac-shabbat p b { color: var(--navy); }
+  .sac-shabbat .sac-sep { width: 46px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #f5c26b, #ffb000); margin: 14px auto 0; }
+  .sac-panel.is-shabbat .sac-body { background: radial-gradient(120% 70% at 50% 10%, #fff7e3 0%, var(--paper) 62%); }
+  .sac-status.shabbat i { background: #ffb000; box-shadow: 0 0 0 3px #ffb00033; }
   @media (max-width: 520px) {
     .sac-launch { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 60px; height: 60px; }
     .sac-teaser { right: 16px; bottom: 88px; }
@@ -162,7 +177,7 @@
       <div class="sac-body" aria-live="polite"></div>
       <footer class="sac-foot">
         <div class="sac-box">
-          <textarea rows="1" maxlength="1500" placeholder="כתבו הודעה..." aria-label="הודעה"></textarea>
+          <textarea rows="1" maxlength="800" placeholder="כתבו הודעה..." aria-label="הודעה"></textarea>
           <button class="sac-send" type="button" disabled aria-label="שליחה">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>
           </button>
@@ -234,6 +249,61 @@
     if (started && wasStatus !== 'human' && status === 'human') addNote('👋 יוסי הצטרף לשיחה', true);
     if (started && was === 'human' && !human) addNote('🤖 העוזר הדיגיטלי חזר לענות', true);
   }
+  // נעילת החלון: בשבת/חג, או כשהשיחה הסתיימה
+  let locked = '';
+  const CANDLES = `<svg class="sac-candles" viewBox="0 0 150 150" aria-hidden="true">
+      <defs>
+        <radialGradient id="sacGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffc85a" stop-opacity="1"/><stop offset=".45" stop-color="#ffd98a" stop-opacity=".45"/><stop offset="1" stop-color="#ffe3a3" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sacWax" x1="0" x2="1"><stop offset="0" stop-color="#efe4c8"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".65" stop-color="#f7efdc"/><stop offset="1" stop-color="#d9c9a2"/></linearGradient>
+        <linearGradient id="sacWaxTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3cf" stop-opacity=".9"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></linearGradient>
+        <linearGradient id="sacGold" x1="0" x2="1"><stop offset="0" stop-color="#e7b65a"/><stop offset=".5" stop-color="#f7dc95"/><stop offset="1" stop-color="#c8923a"/></linearGradient>
+        <radialGradient id="sacFlame" cx="50%" cy="70%" r="60%"><stop offset="0" stop-color="#fffbe8"/><stop offset=".45" stop-color="#ffd25e"/><stop offset="1" stop-color="#ff8a1f"/></radialGradient>
+      </defs>
+      <circle class="sac-glow" cx="50" cy="34" r="34" fill="url(#sacGlow)"/>
+      <circle class="sac-glow" cx="100" cy="34" r="34" fill="url(#sacGlow)" style="animation-delay:.6s"/>
+      <ellipse cx="75" cy="142" rx="56" ry="5" fill="#0f2b46" opacity=".10"/>
+      <rect x="41" y="52" width="18" height="66" rx="4" fill="url(#sacWax)" stroke="#d8c79d" stroke-width=".8"/>
+      <rect x="91" y="52" width="18" height="66" rx="4" fill="url(#sacWax)" stroke="#d8c79d" stroke-width=".8"/>
+      <rect x="41" y="52" width="18" height="14" rx="4" fill="url(#sacWaxTop)"/><rect x="91" y="52" width="18" height="14" rx="4" fill="url(#sacWaxTop)"/>
+      <line x1="50" y1="52" x2="50" y2="45" stroke="#3b2a1a" stroke-width="2" stroke-linecap="round"/>
+      <line x1="100" y1="52" x2="100" y2="45" stroke="#3b2a1a" stroke-width="2" stroke-linecap="round"/>
+      <g class="sac-flame"><path d="M50 18 C59 30 59 40 50 47 C41 40 41 30 50 18 Z" fill="url(#sacFlame)"/><ellipse cx="50" cy="40" rx="3" ry="5" fill="#fffef6"/></g>
+      <g class="sac-flame b"><path d="M100 18 C109 30 109 40 100 47 C91 40 91 30 100 18 Z" fill="url(#sacFlame)"/><ellipse cx="100" cy="40" rx="3" ry="5" fill="#fffef6"/></g>
+      <path d="M33 118 H67 L63 126 H37 Z" fill="url(#sacGold)"/><rect x="45" y="126" width="10" height="10" fill="url(#sacGold)"/><ellipse cx="50" cy="139" rx="16" ry="4.5" fill="url(#sacGold)"/>
+      <path d="M83 118 H117 L113 126 H87 Z" fill="url(#sacGold)"/><rect x="95" y="126" width="10" height="10" fill="url(#sacGold)"/><ellipse cx="100" cy="139" rx="16" ry="4.5" fill="url(#sacGold)"/>
+    </svg>`;
+  function shabbatScreen(holiday) {
+    const isChag = holiday === 'chag';
+    body.innerHTML = '';
+    typingEl = null; humanTypingEl = null;
+    panel.classList.add('is-shabbat');
+    statusEl.classList.add('shabbat');
+    statusEl.querySelector('span').textContent = isChag ? 'סגור בחג · נשוב במוצאי החג' : 'סגור בשבת · נשוב במוצאי שבת';
+    const s = document.createElement('div');
+    s.className = 'sac-shabbat';
+    s.innerHTML = CANDLES + '<h3>' + (isChag ? 'חג שמח' : 'שבת שלום') + '</h3><div class="sac-sep"></div>'
+      + "<p>הצ'אט סגור בשבת ובחג.<br><b>נשוב לפעול " + (isChag ? 'במוצאי החג' : 'במוצאי שבת') + '</b>, בעזרת השם.</p>';
+    body.appendChild(s);
+  }
+  function lock(kind, holiday) {
+    if (locked === kind) return;
+    locked = kind;
+    q('.sac-chips') && q('.sac-chips').remove();
+    ta.disabled = true; sendBtn.disabled = true;
+    ta.placeholder = kind === 'shabbat' ? (holiday === 'chag' ? "הצ'אט סגור בחג" : "הצ'אט סגור בשבת") : 'השיחה הסתיימה';
+    if (kind === 'shabbat') shabbatScreen(holiday);
+    else addNote('השיחה הסתיימה. לפנייה ליוסי: 053-3182643', false);
+  }
+  function unlock() {
+    if (!locked) return;
+    const wasShabbat = locked === 'shabbat';
+    locked = ''; ta.disabled = false; ta.placeholder = 'כתבו הודעה...'; sendBtn.disabled = !ta.value.trim();
+    if (wasShabbat) {
+      panel.classList.remove('is-shabbat'); statusEl.classList.remove('shabbat');
+      statusEl.querySelector('span').textContent = 'עוזר דיגיטלי · עונה מיד';
+      body.innerHTML = ''; shown.clear(); lastId = 0; welcome(!convId); if (convId) poll();
+    }
+  }
   function welcome(withChips) {
     addMsg('bot', WELCOME);
     if (!withChips) return;
@@ -244,7 +314,11 @@
     body.appendChild(chips);
   }
   function handle(j, fromPoll) {
-    if (!j || !j.ok) return;
+    if (!j) return;
+    if (j.shabbat) { lock('shabbat', j.holiday); return; }
+    if (j.error === 'ended') { lock('ended'); return; }
+    if (!j.ok) return;
+    if (locked === 'shabbat') unlock();
     let gotNew = false;
     for (const m of j.messages || []) {
       if (shown.has(m.id)) continue;
@@ -256,6 +330,7 @@
       if (m.role !== 'visitor') gotNew = true;
     }
     setMode(j.mode, j.status);
+    if (j.status === 'blocked') lock('ended'); else if (locked === 'ended') unlock();
     showTyping(!!j.humanTyping && mode === 'human', true);
     if (gotNew && !isOpen) { unread++; unreadEl.textContent = unread; unreadEl.hidden = false; }
   }
@@ -266,7 +341,7 @@
   }
   async function send(text) {
     text = String(text || '').trim();
-    if (!text || busy) return;
+    if (!text || busy || locked) return;
     ensureIds();
     q('.sac-chips') && q('.sac-chips').remove();
     busy = true; sendBtn.disabled = true;
@@ -276,7 +351,8 @@
     try {
       const j = await api({ action: 'send', convId, token, text, afterId: lastId, page: location.pathname });
       showTyping(false);
-      if (!j.ok) {
+      if (j.error === 'shabbat' || j.error === 'ended') { row.remove(); handle(j); }
+      else if (!j.ok) {
         row.removeAttribute('data-pending');
         addNote(j.error === 'too_many' ? 'השיחה ארוכה מדי. אפשר להתקשר ליוסי: 053-3182643' : 'ההודעה לא נשלחה. נסו שוב בעוד רגע.');
       } else handle(j, 'send');
@@ -287,12 +363,19 @@
     busy = false; sendBtn.disabled = !ta.value.trim();
   }
   async function poll() {
-    if (!convId || !token || busy) return;
+    if (!convId || !token || busy || DEMO) return;
     try { handle(await api({ action: 'poll', convId, token, afterId: lastId }), 'poll'); } catch (e) {}
   }
 
   // ---------- פתיחה וסגירה ----------
-  function open() {
+  // מצב שבת: נבדק פעם אחת לביקור (לתצוגה אפשר להכריח: ?sachat=shabbat / ?sachat=chag)
+  const DEMO = (location.search.match(/[?&]sachat=(shabbat|chag)/) || [])[1];
+  let statusP = null;
+  const getStatus = () => statusP || (statusP = DEMO ? Promise.resolve({ ok: true, shabbat: true, holiday: DEMO })
+    : api({ action: 'status' }).catch(() => ({ ok: false })));
+  launch.addEventListener('pointerenter', () => getStatus(), { once: true });
+
+  async function open() {
     if (isOpen) return;
     isOpen = true; root.classList.add('open'); panel.hidden = false; teaser.hidden = true;
     store.sset('sa_chat_teased', '1');
@@ -300,10 +383,13 @@
     launch.setAttribute('aria-label', "סגירת הצ'אט");
     if (!started) {
       started = true;
-      welcome(!convId);
-      if (convId) poll();
+      showTyping(true);
+      const st = await Promise.race([getStatus(), new Promise((r) => setTimeout(() => r({}), 2500))]);
+      showTyping(false);
+      if (st && st.shabbat) lock('shabbat', st.holiday);
+      else { welcome(!convId); if (convId) poll(); }
     }
-    setTimeout(() => ta.focus(), 250);
+    if (!locked) setTimeout(() => ta.focus(), 250);
     scrollDown();
   }
   function close() {
@@ -321,7 +407,11 @@
   sendBtn.addEventListener('click', () => send(ta.value));
 
   // בועת ההזמנה - פעם אחת בביקור
-  if (!store.sget('sa_chat_teased')) setTimeout(() => { if (!isOpen) teaser.hidden = false; }, TEASER_AFTER_MS);
+  // בשבת ובחג - בלי בועת הזמנה
+  if (!store.sget('sa_chat_teased')) setTimeout(() => {
+    if (isOpen) return;
+    getStatus().then((j) => { if (j && j.ok && !j.shabbat && !isOpen) teaser.hidden = false; });
+  }, TEASER_AFTER_MS);
 
   // בדיקת הודעות חדשות: מהר כשהשיחה אצל יוסי, לאט כשלא
   (function loop() {
